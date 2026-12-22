@@ -1,0 +1,23 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "WB ADB Screen",
+        "description": "通过 MAC 地址自动发现电视/投影的 IP，并实时 ADB 截屏。",
+        "data": {
+          "name": "名称",
+          "mac": "设备 MAC 地址",
+          "fallback_host": "备用 IP（ARP 未找到时使用）",
+          "port": "ADB 端口",
+          "scan_interval": "后台截屏间隔（秒，0 为关闭）"
+        }
+      }
+    },
+    "error": {
+      "invalid_mac": "请输入形如 de:a6:c3:ef:ab:88 的 MAC 地址"
+    },
+    "abort": {
+      "already_configured": "该 MAC 已配置"
+    }
+  }
+}

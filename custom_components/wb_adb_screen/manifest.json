@@ -1,0 +1,16 @@
+{
+  "domain": "wb_adb_screen",
+  "name": "WB ADB Screen",
+  "documentation": "https://www.home-assistant.io/integrations/androidtv",
+  "dependencies": [
+    "http"
+  ],
+  "codeowners": [],
+  "config_flow": true,
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "requirements": [
+    "adb-shell[async]==0.4.4"
+  ],
+  "version": "2.0.0"
+}
