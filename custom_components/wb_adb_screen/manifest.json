@@ -1,16 +1,13 @@
 {
   "domain": "wb_adb_screen",
   "name": "WB ADB Screen",
-  "documentation": "https://www.home-assistant.io/integrations/androidtv",
-  "dependencies": [
-    "http"
-  ],
-  "codeowners": [],
+  "codeowners": ["@michaelggr"],
   "config_flow": true,
+  "dependencies": ["http"],
+  "documentation": "https://github.com/michaelggr/wb-adb-screen",
   "integration_type": "device",
   "iot_class": "local_polling",
-  "requirements": [
-    "adb-shell[async]==0.4.4"
-  ],
+  "issue_tracker": "https://github.com/michaelggr/wb-adb-screen/issues",
+  "requirements": ["adb-shell[async]==0.4.4"],
   "version": "2.0.0"
 }

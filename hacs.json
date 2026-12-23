@@ -1,8 +1,6 @@
-hacs:
-  name: WB ADB Screen
-  version: "2.0.0"
-  slug: wb_adb_screen
-  description: MAC-calibrated ADB real-time screencap for Android TV / projector
-  domain: integration
-  documentation: https://github.com/michaelggr/wb-adb-screen
-  update_beta: false
+{
+  "name": "WB ADB Screen",
+  "render_readme": true,
+  "zip_release": false,
+  "homeassistant": "2024.4.0"
+}
