@@ -9,7 +9,9 @@
           "mac": "设备 MAC 地址",
           "fallback_host": "备用 IP（ARP 未找到时使用）",
           "port": "ADB 端口",
-          "scan_interval": "后台截屏间隔（秒，0 为关闭）"
+          "scan_interval": "后台截屏间隔（秒，0 为关闭）",
+          "wake_entity": "唤醒/开机按钮实体（投影休眠时自动按此按钮）",
+          "wake_on_capture": "抓图前自动唤醒显示画面"
         }
       }
     },
@@ -18,6 +20,18 @@
     },
     "abort": {
       "already_configured": "该 MAC 已配置"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WB ADB Screen 选项",
+        "data": {
+          "fallback_host": "备用 IP（ARP 未找到时使用）",
+          "wake_entity": "唤醒/开机按钮实体",
+          "wake_on_capture": "抓图前自动唤醒显示画面"
+        }
+      }
     }
   }
 }

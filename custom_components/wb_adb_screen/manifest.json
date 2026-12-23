@@ -9,5 +9,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/michaelggr/wb-adb-screen/issues",
   "requirements": ["adb-shell[async]==0.4.4"],
-  "version": "2.0.0"
+  "version": "2.1.0"
 }

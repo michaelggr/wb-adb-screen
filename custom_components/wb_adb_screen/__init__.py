@@ -32,9 +32,12 @@ from .const import (
     CONF_FALLBACK_HOST,
     CONF_MAC,
     CONF_SCAN_INTERVAL,
+    CONF_WAKE_ENTITY,
+    CONF_WAKE_ON_CAPTURE,
     DEFAULT_FALLBACK_HOST,
     DEFAULT_MAC,
     DEFAULT_PORT,
+    DEFAULT_WAKE_ENTITY,
     DOMAIN,
     SERVICE_CAPTURE,
 )
@@ -114,6 +117,11 @@ class AdbScreenManager:
     last_capture: float = 0.0
     last_error: str = ""
     png: bytes | None = None
+    wake_entity: str = DEFAULT_WAKE_ENTITY
+    wake_on_capture: bool = True
+    dlp_enable: str = ""
+    power_state: str = ""
+    blank: bool = False
 
     @property
     def device_id(self) -> str:
@@ -186,6 +194,78 @@ class AdbScreenManager:
         add(self.fallback_host, "fallback")
         return out
 
+    @staticmethod
+    async def _shell(device, command: str, timeout: float = 10.0) -> str:
+        try:
+            raw = await device.shell(command, decode=False, read_timeout_s=timeout)
+            return raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
+        except Exception:
+            return ""
+
+    @staticmethod
+    def _is_blank_png(png: bytes) -> bool:
+        """A uniform 1920x1080 screencap compresses to ~10 KB, a real UI to >100 KB."""
+        return len(png) < 20000
+
+    async def _read_display_props(self, device) -> tuple[str, str]:
+        out = await self._shell(device, "getprop jmgo.dlp.enable; getprop jmgo.system.power.state", 5)
+        lines = [x.strip() for x in out.splitlines() if x.strip()]
+        return (lines[0] if len(lines) > 0 else "", lines[1] if len(lines) > 1 else "")
+
+    async def _ensure_display_on(self, device) -> None:
+        """Wake JMGO projectors whose DLP light source / display is asleep.
+
+        When the projector enters sleep or "关闭光源" (jmgo.dlp.enable=0,
+        jmgo.system.power.state=3), Android's SurfaceFlinger still answers
+        `screencap -p` but returns a uniform black PNG. Pressing the projector's
+        BLE/IR wake button (or keyevent 224) restores jmgo.dlp.enable=1, after
+        which screencap returns the real non-black 1920x1080 frame.
+        """
+        dlp, power = await self._read_display_props(device)
+        self.dlp_enable, self.power_state = dlp, power
+        # Non-JMGO devices report empty props: nothing to wake.
+        if not dlp and not power:
+            return
+        if dlp == "1" and power != "3":
+            return
+
+        woke = False
+        entity = self.wake_entity if self.wake_on_capture else ""
+        if entity and self.hass.states.get(entity):
+            try:
+                await self.hass.services.async_call(
+                    "button", "press", {"entity_id": entity}, blocking=False, timeout=30
+                )
+                woke = True
+            except Exception as err:  # pragma: no cover
+                _LOGGER.debug("Wake button %s failed: %s", entity, err)
+
+        # 等待 BLE / 红外唤醒生效（DLP 点亮通常需要 1~3 秒）
+        for i in range(18):
+            dlp, power = await self._read_display_props(device)
+            self.dlp_enable, self.power_state = dlp, power
+            if dlp == "1" and power != "3":
+                return
+            if i == 6 and woke and entity:
+                # BLE 指令偶发丢包：再按一次开机按钮
+                try:
+                    await self.hass.services.async_call(
+                        "button", "press", {"entity_id": entity}, blocking=False, timeout=30
+                    )
+                except Exception:  # pragma: no cover
+                    pass
+            await asyncio.sleep(0.8)
+
+        if not woke and self.wake_on_capture:
+            await self._shell(device, "input keyevent 224", 5)
+            await self._shell(device, "input keyevent 3", 5)
+            for _ in range(8):
+                dlp, power = await self._read_display_props(device)
+                self.dlp_enable, self.power_state = dlp, power
+                if dlp == "1" and power != "3":
+                    return
+                await asyncio.sleep(0.8)
+
     async def _try_capture(self, host: str, via: str) -> bytes | None:
         (AdbDeviceAsync, TcpTransportAsync), signer = self._ensure_adb()
         device = AdbDeviceAsync(TcpTransportAsync(host, self.port))
@@ -202,9 +282,18 @@ class AdbScreenManager:
 
             serial = (await device.shell("getprop ro.serialno", decode=False, read_timeout_s=5)).decode("utf-8", "replace").strip()
             model = (await device.shell("getprop ro.product.model", decode=False, read_timeout_s=5)).decode("utf-8", "replace").strip()
+
+            # 若投影处于休眠 / 关闭光源状态，先唤醒显示画面再截屏
+            await self._ensure_display_on(device)
             png = await device.shell("screencap -p", decode=False, read_timeout_s=20)
             if not png.startswith(b"\x89PNG"):
                 raise RuntimeError("screencap 未返回 PNG")
+            if self._is_blank_png(png):
+                # 一帧竞态：再唤醒一次并重抓
+                await asyncio.sleep(0.6)
+                await self._ensure_display_on(device)
+                png = await device.shell("screencap -p", decode=False, read_timeout_s=20)
+            self.blank = self._is_blank_png(png)
 
             self.host = host
             self.via = via
@@ -249,6 +338,10 @@ class AdbScreenManager:
             "last_capture": self.last_capture,
             "last_error": self.last_error,
             "bytes": len(self.png) if self.png else 0,
+            "dlp_enable": self.dlp_enable,
+            "power_state": self.power_state,
+            "blank": self.blank,
+            "wake_entity": self.wake_entity,
         }
 
 
@@ -318,6 +411,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         fallback_host=data.get(CONF_FALLBACK_HOST, DEFAULT_FALLBACK_HOST),
         port=int(data.get(CONF_PORT, DEFAULT_PORT)),
     )
+    mgr.wake_entity = entry.options.get(CONF_WAKE_ENTITY, data.get(CONF_WAKE_ENTITY, DEFAULT_WAKE_ENTITY))
+    mgr.wake_on_capture = entry.options.get(CONF_WAKE_ON_CAPTURE, data.get(CONF_WAKE_ON_CAPTURE, True))
     hass.data[DOMAIN][entry.entry_id] = mgr
 
     if not hass.data[DOMAIN].get("_views_registered"):

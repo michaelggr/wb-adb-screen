@@ -80,4 +80,10 @@ class _LastCaptureSensor(_Base):
 
     @property
     def extra_state_attributes(self):
-        return {"last_error": self._mgr.last_error, "bytes": len(self._mgr.png) if self._mgr.png else 0}
+        return {
+            "last_error": self._mgr.last_error,
+            "bytes": len(self._mgr.png) if self._mgr.png else 0,
+            "dlp_enable": self._mgr.dlp_enable,
+            "power_state": self._mgr.power_state,
+            "blank": self._mgr.blank,
+        }
