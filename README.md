@@ -17,16 +17,29 @@ Home Assistant 自定义集成：**按 MAC 自动校准 IP + 纯 Python ADB 实�
 - **服务 `wb_adb_screen.capture`**：手动触发一次抓图。
 - **HTTP 接口**：`GET /api/wb_adb_screen/capture` 返回 PNG（`Cache-Control: no-store`）；`GET /api/wb_adb_screen/status` 返回 JSON 状态。
 
-## 安装（HACS）
+## 安装
+
+### Home Assistant 2026.11 及以上（内置 Marketplace，推荐）
+
+从 2026.11 起 HACS 已内置为原生 **Marketplace**，独立 HACS 集成会被 HA 阻止安装。
+
+1. 设置 → 市场（Marketplace）→ 右上角「Add from link / 添加链接」：
+   `https://github.com/michaelggr/wb-adb-screen`，类型选「集成（Integration）」。
+2. 打开仓库页 → 安装 `v2.0.0`。
+3. 重启 Home Assistant。
+4. 设置 → 设备与服务 → 添加集成 → 搜索 **WB ADB Screen**，填写设备 MAC（可留空自动发现）、备用 IP、ADB 端口（默认 5555）。
+
+### Home Assistant 2026.10 及以下（HACS）
 
 1. HACS → 集成 → 右上角三点 → 自定义存储库 → 添加：
    `https://github.com/michaelggr/wb-adb-screen`，类别选「集成」。
 2. 在 HACS 中搜索 **WB ADB Screen** 并安装。
-3. 重启 Home Assistant。
-4. 设置 → 设备与服务 → 添加集成 → 搜索 **WB ADB Screen**，填写设备 MAC（可留空自动发现）、备用 IP、ADB 端口（默认 5555）。
+3. 重启 Home Assistant，然后按上面第 4 步配置。
 
 设备需先开启 ADB 调试并在首次连接时点「允许 USB 调试」。以坚果投影为例：
 `adb connect 192.168.0.202:5555` 后可在 `getprop` 中查到 MAC 与 `ro.serialno`。
+
+> 注意：部分 Android TV / 投影的显示输出带 `FLAG_SECURE`（HDCP/DRM 保护），此时系统级 `screencap` 会返回全黑 PNG，这是设备系统限制，非集成故障；ADB 连接、MAC 校准与实时抓图接口本身均正常工作。
 
 ## YAML 方式（可选）
 
